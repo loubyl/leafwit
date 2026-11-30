@@ -58,7 +58,7 @@ export function SettingsTab({
             I&apos;m learning
           </label>
           <span id="settings-learning-hint" className="field-hint">
-            Auto-detect uses Chrome&apos;s LanguageDetector API with script heuristics as fallback.
+            Auto-detect uses local script and word heuristics.
           </span>
           <div className="select-wrap">
             <select
@@ -158,7 +158,7 @@ export function SettingsTab({
             Subtitle translation language
           </label>
           <span id="settings-subtitle-lang-hint" className="field-hint">
-            Defaults to Spanish; configurable for any language pair.
+            Defaults to your browser language; configurable for any language pair.
           </span>
           <div className="select-wrap">
             <select

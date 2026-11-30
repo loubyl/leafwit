@@ -26,7 +26,7 @@ export function getDefaultSettings(): UserSettings {
     learnerLevel: 'intermediate',
     onboardingComplete: false,
     subtitleModeEnabled: true,
-    subtitleExplainLanguage: 'es',
+    subtitleExplainLanguage: detectBrowserExplainLanguage(),
   };
 }
 

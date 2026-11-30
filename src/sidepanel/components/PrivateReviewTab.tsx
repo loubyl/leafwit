@@ -109,6 +109,7 @@ export function PrivateReviewTab({
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
 
   const studyReqIdRef = useRef(0);
+  const studyAbortRef = useRef<AbortController | null>(null);
   const prevStudySnapshotRef = useRef<PreviousStudySnapshot | null>(null);
 
   const structure = useMemo(() => {
@@ -184,6 +185,9 @@ export function PrivateReviewTab({
     };
 
     const reqId = ++studyReqIdRef.current;
+    studyAbortRef.current?.abort();
+    const studyController = new AbortController();
+    studyAbortRef.current = studyController;
 
     const initialDeviceReady =
       !willExceedOnDeviceBudget && nanoAvailability === 'available' && pairSupported;
@@ -216,7 +220,8 @@ export function PrivateReviewTab({
             setStudyPreview(preview);
           }
         },
-        structure
+        structure,
+        studyController.signal
       );
 
       if (studyReqIdRef.current !== reqId) return;
@@ -242,6 +247,8 @@ export function PrivateReviewTab({
 
   const handleCancelGenerate = () => {
     studyReqIdRef.current += 1;
+    studyAbortRef.current?.abort();
+    studyAbortRef.current = null;
     setGenerating(false);
     setExitingStudy(false);
     const snap = prevStudySnapshotRef.current;

@@ -18,7 +18,7 @@ export interface UserSettings {
   onboardingComplete: boolean;
   /** Phase 2: Subtitle Mode toggle on YouTube / Netflix */
   subtitleModeEnabled: boolean;
-  /** Phase 2: Target translation/explanation language for Subtitle Mode (defaults to 'es' Spanish, configurable) */
+  /** Phase 2: Target translation/explanation language for Subtitle Mode (defaults to browser language, configurable) */
   subtitleExplainLanguage: string;
 }
 

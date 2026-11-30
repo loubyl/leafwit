@@ -130,6 +130,8 @@ export function ReadTab({
   const lastProcessedIdRef = useRef<string | null>(null);
   const explainReqIdRef = useRef(0);
   const deeperReqIdRef = useRef(0);
+  const explainAbortRef = useRef<AbortController | null>(null);
+  const deeperAbortRef = useRef<AbortController | null>(null);
   const prevExplainSnapshotRef = useRef<PreviousReadSnapshot | null>(null);
   const prevDeeperResultRef = useRef<GoDeeperResult | null>(null);
 
@@ -175,6 +177,9 @@ export function ReadTab({
     };
 
     const reqId = ++explainReqIdRef.current;
+    explainAbortRef.current?.abort();
+    const explainController = new AbortController();
+    explainAbortRef.current = explainController;
 
     setActiveSentence(trimmed);
     setContextTitle(meta?.title);
@@ -212,7 +217,8 @@ export function ReadTab({
             setExplainPreview(preview);
           }
         },
-        kind === 'subtitle' ? 'subtitle' : 'explain'
+        kind === 'subtitle' ? 'subtitle' : 'explain',
+        explainController.signal
       );
 
       if (explainReqIdRef.current !== reqId) return;
@@ -239,6 +245,8 @@ export function ReadTab({
 
   const handleCancelExplain = () => {
     explainReqIdRef.current += 1;
+    explainAbortRef.current?.abort();
+    explainAbortRef.current = null;
     setLoadingExplain(false);
     setExitingExplain(false);
     const snap = prevExplainSnapshotRef.current;
@@ -353,6 +361,9 @@ export function ReadTab({
     if (!activeSentence || loadingDeeper !== null) return;
     prevDeeperResultRef.current = deeperResult;
     const reqId = ++deeperReqIdRef.current;
+    deeperAbortRef.current?.abort();
+    const deeperController = new AbortController();
+    deeperAbortRef.current = deeperController;
 
     setDeeperResult(null);
     setDeeperError(null);
@@ -361,7 +372,12 @@ export function ReadTab({
 
     try {
       const effectiveSettings = buildEffectiveSettings(sourceType);
-      const res = await goDeeperInCloud(activeSentence, mode, effectiveSettings);
+      const res = await goDeeperInCloud(
+        activeSentence,
+        mode,
+        effectiveSettings,
+        deeperController.signal
+      );
       if (deeperReqIdRef.current !== reqId) return;
 
       setExitingDeeper(true);
@@ -383,6 +399,8 @@ export function ReadTab({
 
   const handleCancelDeeper = () => {
     deeperReqIdRef.current += 1;
+    deeperAbortRef.current?.abort();
+    deeperAbortRef.current = null;
     setLoadingDeeper(null);
     setExitingDeeper(false);
     setDeeperResult(prevDeeperResultRef.current);

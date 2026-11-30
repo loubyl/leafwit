@@ -4,12 +4,12 @@
 
 ## Try it in 2 minutes (no build)
 
-1. Download `leafwit-v1.0.0.zip` from the latest GitHub Release and unzip it.
+1. Download the judging build from the link in the Devpost submission and unzip it.
 2. Open `chrome://extensions` → toggle **Developer mode** on → click **Load unpacked** → select the unzipped folder.
 3. Use **Chrome 139+ on desktop**. If Gemini Nano shows as unavailable, enable the two flags listed in [Prerequisites](#prerequisites) and relaunch Chrome.
 4. Open a news article in a language you're learning, highlight a sentence, and click the **Explain** pill. Note the **On-device** badge.
 5. Turn Wi-Fi off and explain another short sentence: it still works on-device.
-6. Turn Wi-Fi on, open **Study** (Private review), and upload a long PDF: it routes to the cloud and says why.
+6. Turn Wi-Fi on, open **Study** (Private review), and upload a long PDF (up to 40 pages): it routes to the cloud and says why.
 7. Open **Settings** → **Your AI this week** to see the on-device vs. cloud split.
 
 ---
@@ -26,22 +26,24 @@
 ### 2. Subtitle Mode (YouTube & Netflix)
 - **DOM-Only Caption Capture**: Reads subtitles/captions already displayed in the page DOM on **YouTube** and **Netflix** (zero audio capture).
 - **One-Click or Shortcut (`⌥L` / `Alt+L`)**: When Subtitle Mode is enabled, a compact **Explain line (`⌥L`)** pill overlays the video player. Clicking it or pressing `Alt+L` pauses playback, grabs the active subtitle line, and opens it in the Side Panel.
-- **Configurable Target Language**: Explains the subtitle line using the same hybrid on-device/cloud flow (default target language: **Spanish**, changeable in one click to any language), with readings for Japanese and a concise grammar note.
+- **Configurable Target Language**: Explains the subtitle line using the same hybrid on-device/cloud flow (defaults to your browser language, changeable in one click to any language), with readings for Japanese and a concise grammar note.
 - **Save with Video Context**: Stores the subtitle line as a review card with the **show/video title** and **playback timestamp** (`MM:SS`).
 - **Isolated Site Adapters & Image-Subtitle Detection**: Each site's DOM selectors live in an isolated adapter (`src/content/subtitles/adapters/youtube.ts` and `netflix.ts`) for easy maintenance, and the Netflix adapter explicitly detects when Japanese subtitles are rendered as SVG/bitmap images instead of DOM text and displays a clear explanation.
 
 ### 3. Private Review (Notes, PDF & TXT)
 - Paste study notes or upload a **PDF** or **TXT** file directly in the Side Panel (parsed 100% locally via bundled `pdfjs-dist`).
+- **Practice-Test Detection**: Automatically detects practice tests and quizzes — local code extracts the questions, options, passages, and answer key verbatim, while AI translates instructions and generates explanations and flashcards.
+- **"No AI" Fallback**: If a practice test includes an answer key and AI is unavailable (for example, offline without Nano ready or on a transient error), Leafwit still renders the extracted interactive quiz locally with a **No AI** badge.
 - Generates savable **flashcards** and an interactive **multiple-choice quiz** with instant answer explanations.
-- Uses a **language-aware token estimator** (accounting for higher CJK/Kana/Hangul token density vs. Latin prose) so typical study notes (`≤ 2,500` est. tokens) run privately on-device while larger documents automatically fall back to the cloud.
+- **Hybrid Routing & Limits**: Uses a **language-aware token estimator** (accounting for higher CJK/Kana/Hangul token density vs. Latin prose) so typical study notes (`≤ 2,500` est. tokens) run privately on-device while larger documents automatically fall back to the cloud. Supports files up to **10 MB**, **40 pages** for PDFs, and **30,000 est. tokens**.
 
 ### 4. Local Spaced-Repetition Deck
 - Review saved web sentences, video subtitle lines, and study flashcards with **Again / Good / Easy** scheduling inside the Side Panel.
 - All settings, cards, and review schedules live locally in `chrome.storage.local` — no account, no login, and no backend database.
 
 ### 5. Flexible Language Pair Settings & Your AI This Week
-- **I'm learning**: You can choose from 24+ languages or **Auto-detect** (powered by Chrome's built-in `LanguageDetector` API when available, with script/kanji heuristics as a fallback). Which pairs run on-device depends on what Gemini Nano supports in your Chrome version, so Leafwit checks `LanguageModel.availability()` for the exact pair before every request, routes unsupported pairs to the cloud, and says why in the UI.
-- **Explain in**: Defaults automatically to your browser language (`navigator.language`) for web reading and **Spanish** for Subtitle Mode, both fully changeable.
+- **I'm learning**: You can choose from 24+ languages or **Auto-detect** (powered by local script and word heuristics). Which pairs run on-device depends on what Gemini Nano supports in your Chrome version, so Leafwit checks `LanguageModel.availability()` for the exact pair before every request, routes unsupported pairs to the cloud, and says why in the UI.
+- **Explain in**: Defaults automatically to your browser language (`navigator.language`) for both web reading and Subtitle Mode, both independently changeable.
 - **Learner level**: Beginner, Intermediate, or Advanced.
 - **Your AI this week**: A privacy-preserving weekly summary card in Settings showing your on-device vs. cloud request split and how many characters were processed strictly inside your browser (storing counts only, never your text).
 
@@ -49,7 +51,7 @@
 
 ## How Hybrid Inference Works in Leafwit
 
-Leafwit uses the official Firebase JS SDK (`firebase/app`, `firebase/ai`, `firebase/app-check`) with `GoogleAIBackend` (Gemini Developer API) and displays an **On-device** or **Cloud** badge (plus the routing reason) on every AI response via `result.response.inferenceSource`.
+All inference in Leafwit uses **Firebase AI Logic** via the official Firebase JS SDK (`firebase/app`, `firebase/ai`, `firebase/app-check`) with `GoogleAIBackend` (Gemini Developer API). Chrome's `LanguageModel.availability()` and `LanguageModel.create()` are used only to check Gemini Nano status/language-pair availability and trigger model downloads — never to prompt directly. Every response displays an **On-device**, **Cloud**, or **No AI** badge (plus the routing reason) via `result.response.inferenceSource`.
 
 | Workflow | Mode Used | Why On-Device vs. Cloud? |
 | :--- | :--- | :--- |
@@ -57,7 +59,7 @@ Leafwit uses the official Firebase JS SDK (`firebase/app`, `firebase/ai`, `fireb
 | **Read & Remember / Subtitle Mode** (unsupported Nano language pair or > 800 est. tokens) | `InferenceMode.ONLY_IN_CLOUD` | Before calling `PREFER_ON_DEVICE`, Leafwit checks `LanguageModel.availability({ expectedInputs, expectedOutputs })` for the active input/output language pair. If Nano doesn't support that pair yet, Leafwit routes directly to Gemini Cloud and explains why in the UI. |
 | **Go Deeper** (Detailed Grammar / Level Rewrite) | `InferenceMode.ONLY_IN_CLOUD` | Deeper linguistic reasoning and multi-sentence level adaptation benefit from full-scale cloud Gemini models. |
 | **Private Review** (≤ 2,500 language-aware est. tokens & supported pair) | `InferenceMode.PREFER_ON_DEVICE` | Personal study notes stay completely on-device whenever they fit Nano's context window and language capabilities. |
-| **Private Review** (> 2,500 language-aware est. tokens) | `InferenceMode.ONLY_IN_CLOUD` | Larger PDFs and study guides exceed Gemini Nano's local context window and route to Gemini Cloud. |
+| **Private Review** (> 2,500 language-aware est. tokens, up to 30,000) | `InferenceMode.ONLY_IN_CLOUD` | Larger PDFs (up to 40 pages / 10 MB) and study guides exceed Gemini Nano's local context window and route to Gemini Cloud. |
 
 ### Structured Output Across Both Runtimes
 - **On-device (`onDeviceParams`)**: Passes `expectedInputs` / `expectedOutputs` language tags and enforces JSON structure via `promptOptions.responseConstraint`.
